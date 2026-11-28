@@ -16,6 +16,13 @@ const homeView = (width = window.innerWidth) => ({
 });
 let homeState = null; // {center, scale} captured from the real starting view
 const EASE = { duration: 1500, easing: "in-out-cubic" };
+// goTo that lands on the exact scale asked for (snapToZoom would otherwise round it to a level of the current basemap).
+async function goToExact(target, options) {
+    const c = view.constraints, snap = c.snapToZoom;
+    c.snapToZoom = false;
+    try { await view.goTo(target, options); } catch { /* interrupted by another move */ }
+    finally { c.snapToZoom = snap; }
+}
 const SERVICES = "https://services.arcgis.com/HRPe58bUyBqyyiCt/arcgis/rest/services";
 const TRASH_MUNI_FIELD = "N03_004"; // field on the trash layer holding the Japanese municipality name
 const MOBILE_QUERY = "(max-width: 768px)";
@@ -695,7 +702,7 @@ const POPUPS = {
                 row(tr(L, "Address", "所在地"), X("addr")) +
                 (L === "EN" ? row("Japanese name", X("jaName")) : "") +
                 row(X("deptLabel"), X("depts"))
-            ), custom(() => el("div", { style: "font-size:11px;color:#666;margin-top:8px", textContent: tr(L, "Sources: Hokkaido Government open data \"道内医療機関一覧（位置情報付き）\" (CC BY, as of Feb 2026) and the Hokkaido list of facilities with foreign-language support. May include closed or moved facilities: confirm with the facility.", "出典：北海道「道内医療機関一覧（位置情報付き）」（CC BY・2026年2月時点）、北海道「外国語対応可能医療機関一覧」。閉院・移転の可能性があるため、各医療機関にご確認ください。") })),
+            ), custom(() => el("div", { style: "font-size:11px;color:#666;margin-top:8px", textContent: tr(L, "Sources: Hokkaido Government open data 「道内医療機関一覧（位置情報付き）」 (CC BY, as of Feb 2026) and the Hokkaido list of facilities with foreign-language support. May include closed or moved facilities: confirm with the facility.", "出典：北海道「道内医療機関一覧（位置情報付き）」（CC BY・2026年2月時点）、北海道「外国語対応可能医療機関一覧」。閉院・移転の可能性があるため、各医療機関にご確認ください。") })),
 actions(L, "所在地")],
             expressionInfos: [
                 E("title", L === "JA"
@@ -1071,8 +1078,8 @@ const RENDERERS = {
     railStations: single({
         type: "cim",
         data: { type: "CIMSymbolReference", symbol: { type: "CIMLineSymbol", symbolLayers: [
-            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 3, color: [27, 54, 93, 255] },
-            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 6, color: [255, 255, 255, 255] }
+            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 6, color: [27, 54, 93, 255] },
+            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 10, color: [255, 255, 255, 255] }
         ] } }
     }),
     bus: single(marker("circle", C.sky, 7, [0, 60, 100, 1], 1)),
@@ -1439,7 +1446,7 @@ async function applyMuniFilter(town, { zoom = true } = {}) {
         if (zoom && geometry.extent) view.goTo(geometry.extent.expand(1.15), EASE);
     }
     Object.values(layers).forEach((layer) => { if (layer.visible) syncFilter(layer); });
-    if (town === "ALL" && zoom) view.goTo(homeState ? { center: homeState.center, scale: homeState.scale } : homeView(view.width), EASE);
+    if (town === "ALL" && zoom) goToExact(homeState ? { center: homeState.center, scale: homeState.scale } : homeView(view.width), EASE);
 }
 
 async function showTrash(town) {
@@ -2049,6 +2056,14 @@ function applyBasemap() {
         console.warn("[basemap] localized style failed, using the default style instead:", why?.message || why);
         if (basemapKey === id + language) map.basemap = plain;
     };
+    // A new basemap can come with a different level table and nudge the view one level: put the view back afterwards
+    const keep = view?.ready ? { center: view.center.clone(), scale: view.scale } : null;
+    const restore = () => {
+        if (!keep) return;
+        setTimeout(() => {
+            if (Math.abs(view.scale / keep.scale - 1) > 0.05) goToExact({ center: keep.center, scale: keep.scale }, { duration: 0 });
+        }, 400);
+    };
     try {
         // Basemap `style` support depends on the SDK build, and failures are asynchronous,
         // so load it and fall back to the plain named basemap if anything goes wrong.
@@ -2056,7 +2071,8 @@ function applyBasemap() {
         map.basemap = basemap;
         basemap.load()
             .then(() => { if (!basemap.baseLayers.length) useFallback("this SDK version ignores Basemap.style (needs 4.27+)"); })
-            .catch(useFallback);
+            .catch(useFallback)
+            .finally(restore);
     } catch (err) {
         useFallback(err);
     }
@@ -2148,15 +2164,15 @@ function autoGoTo(target, options) {
 const DESKTOP_SKIP = [...AUTO_PAN_SKIP, "muniBoundaries", "oshhiBoundaries", "trash"]; // towns and the garbage lookup zoom on their own
 const DESKTOP_ZOOM = { pointScale: 36000, minScale: 8000, margin: 0.8 };
 function zoomToFeatureDesktop(feature) {
-    if (!view || isMobile() || !feature?.geometry) return;
-    const g = feature.geometry;
+    if (!view || isMobile() || !feature) return;
+    const g = feature.geometry; // may be missing on some layers: then treat the tapped spot as the point
     const leftInset = panelOpen ? 460 : 70, rightInset = 540, topInset = 200;
     const freeW = view.width - leftInset - rightInset, freeH = view.height - topInset - 30;
     if (freeW < 250 || freeH < 200) return;
     const r = view.resolution;
     let scale = view.scale, where = null;
-    if (g.type === "point") {
-        where = g;
+    if (!g || g.type === "point") {
+        where = g ?? view.popup.location;
         if (scale > DESKTOP_ZOOM.pointScale) scale = DESKTOP_ZOOM.pointScale;
     } else {
         const e = g.extent;
@@ -2303,7 +2319,6 @@ export async function initMap(containerId, apiKey) {
         // To loosen: widen xmin/xmax/ymin/ymax or lower the minZoom offset (keep it a whole number). Rotation is off so a two-finger twist can't turn the map.
         constraints: {
             geometry: { type: "extent", xmin: 139.4, ymin: 41.4, xmax: 141.1, ymax: 42.7, spatialReference: { wkid: 4326 } },
-            minZoom: Math.max(homeView().zoom - 1, 7), // whole levels only: the basemap has no fractional zoom levels, and a fractional minZoom crashes MapView
             rotationEnabled: false
         },
         ui: { components: ["attribution"] }
@@ -2355,7 +2370,12 @@ export async function initMap(containerId, apiKey) {
     view.watch("widthBreakpoint", applyBreakpoint);
     applyBreakpoint(view.widthBreakpoint);
     // Remember the exact starting view so Reset Extent returns to precisely what the app opened with
-    view.when(() => { homeState = { center: view.center.clone(), scale: view.scale }; });
+    view.when(() => {
+        homeState = { center: view.center.clone(), scale: view.scale };
+        // Zoom-out limit: one level (a factor of 2) out from the real opening view, but never further out than the opening view when it is already at level 7 or below.
+        // Set from the opening SCALE, so it matches whatever level table the basemap uses and cannot shift when the basemap changes.
+        view.constraints.minScale = view.scale * (homeView().zoom > 7 ? 2 : 1);
+    });
     watchAutoPan();
 
     // "Pick on Map" for the nearest-X tool: takes the next click and keeps it from opening a popup.
