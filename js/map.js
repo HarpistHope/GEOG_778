@@ -1078,8 +1078,8 @@ const RENDERERS = {
     railStations: single({
         type: "cim",
         data: { type: "CIMSymbolReference", symbol: { type: "CIMLineSymbol", symbolLayers: [
-            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 6, color: [27, 54, 93, 255] },
-            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 10, color: [255, 255, 255, 255] }
+            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 3, color: [27, 54, 93, 255] },
+            { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 6, color: [255, 255, 255, 255] }
         ] } }
     }),
     bus: single(marker("circle", C.sky, 7, [0, 60, 100, 1], 1)),
