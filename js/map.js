@@ -2272,6 +2272,8 @@ export function resetView() {
     setHidePastEvents(HIDE_PAST_DEFAULT);
     nearest.cat = NEAREST[0].key; // back to the first "Find the nearest" choice, not just clearing the results
     clearNearest();
+    // Reset goes straight to the starting view: forget the "view before the popup" so closing the popup below doesn't also fly there first
+    preAutoView = null; lastAuto = null;
     view.closePopup();
     // Back to the default layers for the current season (undoes any layers the user switched on or off)
     SPECS.forEach((s) => { if (layers[s.key]) layers[s.key].visible = isBaseline(s.key, currentSeason); });

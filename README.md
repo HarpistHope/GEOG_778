@@ -4,31 +4,29 @@
 
 **Live app:** https://harpisthope.github.io/GEOG_778/
 
-ForeignHokkaido puts the practical information a new ALT needs (hospitals, emergency shelters, transit, garbage rules, winter hazards, community events, etc.) on one map in both English and Japanese, covering all 18 municipalities from Hakodate to Okushiri. It was built by Hope McBride as the practicum project for Geography 778 (M.S. in Cartography and GIS, University of Wisconsin–Madison, Fall 2026).
+## Abstract
 
----
+Assistant Language Teachers (ALTs) moving to rural communities in Hokkaido to teach English frequently face unexpected logistical obstacles. In rural Japanese towns, essential administrative, recreational, and community network information is highly localized, disparate, and rarely available in English, challenging the successful integration of ALTs and increasing the potential for friction and isolation.
+
+ForeignHokkaido is a mobile-first, bilingual (English-Japanese) web map application developed to mitigate these barriers for ALTs in the Oshima and Hiyama subprefectures of Hokkaido. Built with the ArcGIS Maps SDK for JavaScript, ArcGIS Online, and Esri Survey123, it centralizes municipal infrastructure, health services, garbage regulations, seasonal hazards, and crowdsourced community events into an interactive map with nearest-service lookups, attribute filtering, and seasonal modes. By bridging critical information gaps between local municipalities and foreign educators, ForeignHokkaido transforms spatial data into community connection.
+
+Built by Hope McBride as the capstone for Geography 778 (M.S. in Cartography and GIS, University of Wisconsin–Madison, Fall 2026).
 
 ## Features
 
-- **English/Japanese switch** for every label, popup, legend entry, tour step, and the basemap labels.
-- **Season toggle.** Summer mode (default) shows boundaries and everyday services. Winter mode switches the basemap and brings forward snow classifications, avalanche and landslide areas, and winter recreation areas.
-- **Find the Nearest.** Pick a type of place (hospital, pharmacy, shelter, train station, bus stop, and others) and a starting point (your location or a tapped point). The three closest results by straight-line distance appear with links to Google Maps directions.
-- **Municipality filter and summary.** Selecting a town filters the layers, outlines the town, and opens a popup with counts of the services inside it.
-- **Garbage rules lookup** for all 18 towns, with a verification status, check date, and link to each town's official page.
+- **English/Japanese switch** for every label, popup, legend entry, tour step and the basemap labels.
+- **Summer and winter modes.** Winter mode switches the basemap and brings forward snow classifications, avalanche and landslide areas, and winter recreation areas.
+- **Find the Nearest.** Choose a type of place and a starting point (your location or a tapped point) to see the three closest results by straight-line distance, with links to Google Maps directions.
+- **Municipality filter and town summary.** Filter every layer to one town, outline it, and see counts of the services inside it.
+- **Garbage rules lookup** for all 18 towns, each with a verification status, check date and link to the town's official page.
 - **About 20 toggleable layers**, including medical facilities that can be limited to those with foreign-language support.
+- **Community layers.** Two Survey123 forms let users add events and local interests, which appear on the map without a reload. Past events are hidden by default.
 - **Automatic pan and zoom** that keeps a selected feature clear of its popup, which matters most on phones. Reset Extent returns to the opening view.
-- **Community layers.** Two Survey123 forms let users add community events and local interests. The map re-queries them every minute, so entries appear without a reload. Past events are hidden by default.
-- **Guided app tour** and an **About & Data Sources** card with data years and credits.
-- **Report Issue with App** form for reporting wrong data or translation errors.
+- **Guided app tour**, an **About & Data Sources** card, and a **Report Issue** form for wrong data or translation errors.
 
 ## Built with
 
-- [ArcGIS Maps SDK for JavaScript 4.30](https://developers.arcgis.com/javascript/) (AMD build, loaded from Esri's CDN)
-- ArcGIS Online hosted feature layers and [Survey123](https://survey123.arcgis.com/)
-- GeoJSON files stored in this repository
-- Plain HTML, CSS, and JavaScript (ES modules), with no build step
-- GitHub Pages for hosting
-- Python (ArcGIS Pro / `arcpy`, and the `arcgis` package) for data preparation and updates
+ArcGIS Maps SDK for JavaScript 4.30 with Arcade expressions for popups, ArcGIS Pro and Python for data preparation, and plain HTML, CSS and JavaScript (no build step) on GitHub Pages, written in VS Code.
 
 ## Architecture
 
@@ -36,15 +34,15 @@ ForeignHokkaido puts the practical information a new ALT needs (hospitals, emerg
 
 *Figure 1. ForeignHokkaido system architecture.*
 
-Source datasets are cleaned in ArcGIS Pro and Python. Most are published as ArcGIS Online (AGOL) hosted feature layers, and a few smaller ones are kept as GeoJSON files in this repository. The app has no server of its own. The browser loads the SDK, draws the layers, and queries them directly (SQL attribute filters and spatial queries for filters, municipality summaries, and the Find the Nearest feature). Survey123 submissions are saved as AGOL hosted feature layers, which the map refreshes every minute.
+The app has no server of its own. Source data is cleaned in ArcGIS Pro and Python, then published as AGOL hosted feature layers (most layers) or GeoJSON files in this repository (a few small ones). The browser draws the layers and queries them directly for filters, town summaries and nearest-service lookups. Survey123 submissions are saved as AGOL hosted feature layers, which the map refreshes every minute.
 
 ## Data
 
-Full layer names, years, and credits are in the app under **About & Data Sources**.
+Full layer names, years and credits are in the app under **About & Data Sources**.
 
 | Data | Source |
 |---|---|
-| Boundaries, public facilities, schools, shelters, bus stops, railways, snow data, wildlife areas | Ministry of Land, Infrastructure, Transport and Tourism (MLIT), [National Land Numerical Information](https://nlftp.mlit.go.jp/ksj/) (2010–2025) |
+| Boundaries, public facilities, schools, shelters, bus stops, railways, snow data, wildlife areas | MLIT [National Land Numerical Information](https://nlftp.mlit.go.jp/ksj/) (2010–2025) |
 | Medical facilities | Hokkaido Open Data, [HARP dataset 1243](https://www.harp.lg.jp/opendata/dataset/1243.html), joined to the Hokkaido list of facilities with foreign-language support (February 2026) |
 | Avalanche and landslide areas | Hokkaido Forestry Bureau, Mountain Disaster Hazard Areas (CC BY 4.0) |
 | Garbage rules | Official town websites and the Kita-Hiyama Sanitation Center Union (checked November 2026) |
@@ -55,29 +53,19 @@ Several MLIT datasets date from 2010 to 2015, so a facility may have closed or m
 
 ## Known limitations
 
-- Straight-line distance is used for the Find the Nearest feature, not travel time.
-- Garbage collection days are left to each district's calendar and are not included in the popups.
+- Find the Nearest uses straight-line distance, not travel time.
+- Garbage collection days are left to each district's calendar and are not in the popups.
 - Crowdsourced entries are not moderated or verified.
-- All Japanese translations have been AI-assisted and manually reviewed, but not yet confirmed by a native speaker.
+- Japanese translations are AI-assisted and manually reviewed, but not yet confirmed by a native speaker.
 
-## Ideas for future work
+## Future work
 
-- Datasets that currently lack usable data (ATMs, snowplow routes, winter parking rules, etc.)
-- District-level garbage regulation data
-- Travel-time routing with bus and train timetables
-- Date, type, and keyword filtering for community entries
-- A named maintainer, such as a regional ALT association
-- Expanded coverage beyond Oshima and Hiyama
+Travel-time routing with bus and train timetables, district-level garbage rules, datasets that currently lack usable data (ATMs, snowplow routes, winter parking rules), filtering of community entries, a named maintainer such as a regional ALT association, and coverage beyond Oshima and Hiyama.
 
-## Credits and licenses
+## Credits
 
-- Contains data from MLIT National Land Numerical Information. Processed layers are marked as edited, as the terms of use require.
+- Contains data from MLIT National Land Numerical Information; processed layers are marked as edited, as the terms of use require.
 - HARP data (CC BY) from the Hokkaido Open Data Portal. Hazard areas from the Hokkaido Forestry Bureau (CC BY 4.0).
 - Favicon adapted from "Hokkaido" by Snow, from the [Noun Project](https://thenounproject.com/icon/2676113/) (CC BY 3.0).
-- **AI assistance.** Claude and Google Gemini assisted with code, translation, and data compilation. All output was manually reviewed.
-- Thank you to the ALTs who took the survey, tested the app, and sent local corrections.
-
-## Author
-
-Hope McBride · M.S. in Cartography and GIS, University of Wisconsin–Madison
-GEOG 778 Practicum, Fall 2026
+- **AI assistance.** Claude and Google Gemini assisted with code, translation and data compilation. All output was manually reviewed.
+- Thank you to the ALTs who took the survey, tested the app and sent local corrections.
