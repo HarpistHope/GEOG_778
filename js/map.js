@@ -1,18 +1,15 @@
 // map.js — ForeignHokkaido map engine
-// ArcGIS Maps SDK 4.30 is loaded from the CDN <script> in index.html (AMD), so every
-// SDK class is obtained through the global `require`, never through ES-module imports.
+// ArcGIS Maps SDK 4.30 is loaded from the CDN <script> in index.html (AMD), so every SDK class is obtained through the global `require`, never through ES-module imports.
 
 import { t, municipalities, districts, subprefectures } from "./localization.js";
 
-/* ==========================================================================
-   CONSTANTS & STATE
-   ========================================================================== */
+// Constants and State 
 
 const HOME = { center: [140.23, 42.09], zoom: 9 };
-// Starting view: zoom 9 on wide screens; on narrower windows and phones zoom out in whole levels so the whole study area fits the width.
+// Starting view: zoom 9 on wide screens; on narrower windows and phones zoom out  so the whole study area fits the width.
 const homeView = (width = window.innerWidth) => ({
     center: HOME.center,
-    zoom: window.matchMedia(MOBILE_QUERY).matches ? HOME.zoom - 1 : Math.floor(Math.min(HOME.zoom, Math.log2(0.62 * width))) // whole levels only; phones open one level out so the whole region fits
+    zoom: window.matchMedia(MOBILE_QUERY).matches ? HOME.zoom - 1 : Math.floor(Math.min(HOME.zoom, Math.log2(0.62 * width))) 
 });
 let homeState = null; // {center, scale} captured from the real starting view
 const EASE = { duration: 1500, easing: "in-out-cubic" };
@@ -62,13 +59,11 @@ const layers = {};             // key -> layer
 const townGeometryCache = new Map();
 const listeners = new Set();
 
-/** Subscribe to language/season changes (used by main.js to refresh the header). */
+// Subscribe to language/season changes (used by main.js to refresh the header). 
 export function onChange(fn) { listeners.add(fn); }
 const emit = () => listeners.forEach((fn) => fn({ lang: currentLang, season: currentSeason }));
 
-/* ==========================================================================
-   ARCADE + POPUP HELPERS
-   ========================================================================== */
+// Arcade and popup helpers
 
 const tr = (L, en, ja) => (L === "JA" ? ja : en);
 const q = (s) => `'${String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`; // Arcade string literal
@@ -132,8 +127,7 @@ const subBy = (pick, other) =>
 const yesNo = (L, ...fields) =>
     `if (${fields.map((f) => `on(${G(f)})`).join(" || ")}) { return ${q(tr(L, "Yes", "あり"))}; } return ${q(tr(L, "No", "なし"))};`;
 
-// Links and optional rows are built with DOM custom content: Arcade expression results are
-// displayed as text, so an expression can never produce a clickable link.
+// Links and optional rows are built with DOM custom content: Arcade expression results are displayed as text, so an expression can never produce a clickable link.
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
 const attr = (g, f) => {
     const v = g.attributes?.[f];
@@ -192,9 +186,7 @@ const actions = (L, addressField) => custom((g) => {
     return box;
 });
 
-/* ==========================================================================
-   POPUP TEMPLATES — one builder per layer, called as builder(lang, layer)
-   ========================================================================== */
+// POPUP TEMPLATES — one builder per layer, called as builder(lang, layer)
 
 const KEEP_FIELD = /^(objectid|fid|globalid|shape|shape__.*|creationdate|creator|editdate|editor)$/i;
 const genericPopup = (labelKey) => (L, layer) => ({
@@ -877,8 +869,7 @@ actions(L, "所在地")],
     },
 
     communityEvents: (L) => {
-        // Multi-select answers are stored as one comma-separated string and codes can be truncated,
-        // so match on keywords rather than whole values.
+        // Multi-select answers are stored as one comma-separated string and codes can be truncated, so match on keywords rather than whole values.
         const BRING = [
             ["food", "Food to share", "料理（シェア用）"], ["snacks", "Snacks", "お菓子"], ["drinks", "Drinks", "飲み物"],
             ["games", "Games", "ゲーム"], ["futons", "Futons / blankets / bedding", "布団・毛布・寝具"],
@@ -1059,8 +1050,7 @@ const RENDERERS = {
             { value: "1", label: "Heavy Snow Zone (豪雪地帯)", symbol: fill([140, 190, 230], 0.35, [70, 130, 180], 1.1) }
         ]
     },
-    // Avalanche: neon yellow so it stands out against the blue snow zones; landslide: red. Different hatch directions keep them
-    // apart for color-blind viewers and in grayscale. Fill and outline are both bright (a dark outline made the small yellow shapes read as olive).
+    // Avalanche: neon yellow so it stands out against the blue snow zones; landslide: red. Different hatch directions keep them apart for color-blind viewers and in grayscale. Fill and outline are both bright (a dark outline made the small yellow shapes read as olive).
     avalanche: single(fill([255, 255, 0], 0.85, [255, 200, 0], 1.5, { style: "forward-diagonal" })),
     landslide: single(fill(C.vermillion, 0.35, [150, 40, 0], 1.3, { style: "backward-diagonal" })),
 
@@ -1073,8 +1063,7 @@ const RENDERERS = {
     post: single(marker("circle", C.blue, 8)),
     shelters: single(marker("square", C.green, 9, [255, 255, 255, 1], 1)),
     police: single(marker("diamond", [0, 45, 110], 12, [255, 255, 255, 1], 1.5)),
-    // Stations are short LINES in the data, so a marker symbol only landed on their two end vertices. A thick round-capped stroke with a white casing
-    // draws each station as one solid pill (and as a dot when zoomed out). In CIM, the first layer is drawn on top.
+    // Stations are short LINES in the data, so a marker symbol only landed on their two end vertices. A thick round-capped stroke with a white casing draws each station as one solid pill (and as a dot when zoomed out). In CIM, the first layer is drawn on top.
     railStations: single({
         type: "cim",
         data: { type: "CIMSymbolReference", symbol: { type: "CIMLineSymbol", symbolLayers: [
@@ -1111,8 +1100,7 @@ const feature = (key, labelKey, z, url, extra = {}) => ({ key, labelKey, z, type
 const geojson = (key, labelKey, z, url, extra = {}) => ({ key, labelKey, z, type: "geojson", url, ...extra });
 const FS = `${SERVICES}`;
 
-/* Community layers (Survey123 results) are re-queried while the map is open, so new
-   submissions appear without a page reload. Minutes; 0 turns it off. */
+// Community layers (Survey123 results) are re-queried while the map is open, so new submissions appear without a page reload. Minutes; 0 turns it off.  
 const LIVE_REFRESH_MIN = 1;
 const SPECS = [
     feature("snow", "layerSnow", 10, `${FS}/ForeignHokkaido_OshimaHiyama_SnowStats/FeatureServer`, { props: { renderer: RENDERERS.snow }, popup: POPUPS.snow }),
@@ -1184,9 +1172,7 @@ const CATEGORIES = [
     { key: "catCommunity", layers: ["communityEvents", "localInterests"] }
 ];
 
-/* ==========================================================================
-   SDK LOADING
-   ========================================================================== */
+//   SDK LOADING
 
 function load(modules) {
     return new Promise((resolve, reject) => {
@@ -1198,9 +1184,7 @@ function load(modules) {
     });
 }
 
-/* ==========================================================================
-   LAYERS
-   ========================================================================== */
+//   LAYERS
 
 // Legend entries are written "English (日本語)"; in Japanese mode show only the Japanese part.
 const legendLabels = new Map(); // layer key -> original labels
@@ -1306,9 +1290,7 @@ function auditPopupFields(spec) {
     }
 }
 
-/* ==========================================================================
-   SPATIAL FILTER (municipality) & TRASH LOOKUP
-   ========================================================================== */
+//SPATIAL FILTER (municipality) & TRASH LOOKUP
 
 const sqlLike = (town) => `${TRASH_MUNI_FIELD} LIKE '%${town.replace(/'/g, "''")}%'`;
 
@@ -1840,8 +1822,7 @@ function selectNearest(i) {
     });
 }
 
-// Zoom and pan to a result. Phones use the close-up level 15 (the popup card covers the lower half of the screen); desktop keeps the
-// current zoom when already close, and otherwise zooms in to level 14 (neighborhood scale).
+// Zoom and pan to a result. Phones use the close-up level 15 (the popup card covers the lower half of the screen); desktop keeps the current zoom when already close, and otherwise zooms in to level 14 (neighborhood scale).
 let lastCardTop = null; // popup card top (px) measured last time, so later zooms can aim above it in one smooth move
 const zoomToResult = (r) => {
     if (!isMobile()) return view.goTo({ center: [r.lon, r.lat], zoom: Math.max(Math.round(view.zoom), 14) }, { duration: 900 });
@@ -2041,9 +2022,7 @@ function buildControls() {
     return container;
 }
 
-/* ==========================================================================
-   BASEMAP, LOCALE, SEASON, LANGUAGE
-   ========================================================================== */
+//BASEMAP, LOCALE, SEASON, LANGUAGE
 
 function applyBasemap() {
     if (!map) return;
@@ -2315,10 +2294,8 @@ export async function initMap(containerId, apiKey) {
         map,
         center: homeView().center,
         zoom: homeView().zoom,
-        // Keep people near the study area. In the ArcGIS SDK this box limits where the view's CENTER can go (the screen edges
-        // can still show map beyond it), so it is drawn around the study area itself (Oshima + Hiyama, Okushiri to Hakodate),
-        // not around a margin. minZoom is one level out from the opening view (but never below 7).
-        // To loosen: widen xmin/xmax/ymin/ymax or lower the minZoom offset (keep it a whole number). Rotation is off so a two-finger twist can't turn the map.
+        // Keep people near the study area. In the ArcGIS SDK this box limits where the view's CENTER can go (the screen edge can still show map beyond it), so it is drawn around the study area itself (Oshima + Hiyama, Okushiri to Hakodate), not around a margin..
+        // To loosen: widen xmin/xmax/ymin/ymax. Rotation is off so a two-finger twist can't turn the map.
         constraints: {
             geometry: { type: "extent", xmin: 139.4, ymin: 41.4, xmax: 141.1, ymax: 42.7, spatialReference: { wkid: 4326 } },
             rotationEnabled: false

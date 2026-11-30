@@ -169,9 +169,7 @@ export function t(key, lang = "EN") {
     return translations[lang]?.[key] ?? translations.EN[key] ?? key;
 }
 
-// ==========================================
 // SHARED PLACE-NAME DATA
-// ==========================================
 
 // 18 municipalities: Oshima (11) + Hiyama (7). `ja` matches the N03_004 field.
 export const municipalities = [

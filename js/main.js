@@ -9,9 +9,7 @@ const storage = {
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } }
 };
 
-/* ==========================================================================
-   HEADER
-   ========================================================================== */
+//HEADER
 
 function updateHeader() {
     const L = currentLang;
@@ -29,10 +27,7 @@ $("btn-season-toggle").addEventListener("click", () => setSeason(currentSeason =
 $("btn-reset-view").addEventListener("click", resetView);
 $("btn-tour").addEventListener("click", openTour);
 
-/* ==========================================================================
-   TOUR — a spotlight div is positioned over the target, so nothing is
-   re-parented and Esri's stacking contexts don't matter.
-   ========================================================================== */
+// TOUR — a spotlight div is positioned over the target, so nothing is re-parented and Esri's stacking contexts don't matter.
 
 let tour = null; // { root, spot, modal, step }
 
