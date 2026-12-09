@@ -1032,10 +1032,31 @@ function emojiMarker(emoji, px = 24, yoffset = 0) {
     }
 }
 
+/* Schools use the 文 mark that Japanese maps use for schools: a blue kanji in a white, blue-outlined circle. Drawn once onto a
+   canvas like emojiMarker (the glyph comes from the device's Japanese font); if canvas fails, a plain triangle is used. */
+function schoolMarker(px = 20) {
+    try {
+        const scale = 3, size = px * scale, c = document.createElement("canvas");
+        c.width = c.height = size;
+        const g = c.getContext("2d"), r = size / 2 - 2 * scale, blue = "rgb(0,114,178)";
+        g.beginPath(); g.arc(size / 2, size / 2, r, 0, Math.PI * 2);
+        g.fillStyle = "#fff"; g.fill();
+        g.lineWidth = 1.8 * scale; g.strokeStyle = blue; g.stroke();
+        g.fillStyle = blue; g.textAlign = "center"; g.textBaseline = "middle";
+        g.font = `700 ${Math.round(size * 0.58)}px "Yu Gothic","Hiragino Sans","Noto Sans JP","Meiryo","MS Gothic",sans-serif`;
+        g.fillText("文", size / 2, size / 2 + size * 0.03);
+        return { type: "picture-marker", url: c.toDataURL("image/png"), width: `${px}px`, height: `${px}px` };
+    } catch (e) {
+        return marker("triangle", C.blue, 11);
+    }
+}
+
 // Marker outlines (SVG paths centred on 0,0). Holes are wound the opposite way so they stay see-through.
 const CALENDAR = "M -10 -7 H 10 V 10 H -10 Z M -6.5 -11 H -3.5 V -5 H -6.5 Z M 3.5 -11 H 6.5 V -5 H 3.5 Z " +
     "M -8 -3 V -1.6 H 8 V -3 Z M -7 1.5 V 4.5 H -3.5 V 1.5 Z M -1.75 1.5 V 4.5 H 1.75 V 1.5 Z M 3.5 1.5 V 4.5 H 7 V 1.5 Z";
 const PIN = "M 0 12 C -2 8 -9 3 -9 -3 A 9 9 0 1 1 9 -3 C 9 3 2 8 0 12 Z M 0 -6.5 A 3.5 3.5 0 1 0 0 0.5 A 3.5 3.5 0 1 0 0 -6.5 Z";
+// Japanese postal mark (〒): a top bar, then a second bar with the stem hanging from it (the two pieces do not touch).
+const POST_MARK = "M -9 -9 H 9 V -6 H -9 Z M -7 -3 H 7 V 0 H 1.5 V 9 H -1.5 V 0 H -7 Z";
 
 const RENDERERS = {
     // --- polygons ---
@@ -1058,9 +1079,9 @@ const RENDERERS = {
     railLines: single({ type: "simple-line", color: [90, 90, 90, 0.9], width: 1.25, style: "solid" }),
 
     // --- points ---
-    municipal: single(marker("square", C.blue, 10)),
-    schools: single(marker("triangle", C.blue, 11)),
-    post: single(marker("circle", C.blue, 8)),
+    municipal: single(marker("circle", [255, 255, 255], 12, rgba(C.blue), 1.5)), // a ring, like town and city halls on Japanese maps
+    schools: single(schoolMarker(20)),
+    post: single(marker("path", [200, 16, 46], 14, WHITE, 1, { path: POST_MARK })), // red, like the real 〒 sign
     shelters: single(marker("square", C.green, 9, [255, 255, 255, 1], 1)),
     police: single(marker("diamond", [0, 45, 110], 12, [255, 255, 255, 1], 1.5)),
     // Stations are short LINES in the data, so a marker symbol only landed on their two end vertices. A thick round-capped stroke with a white casing draws each station as one solid pill (and as a dot when zoomed out). In CIM, the first layer is drawn on top.
@@ -1071,7 +1092,7 @@ const RENDERERS = {
             { type: "CIMSolidStroke", enable: true, capStyle: "Round", joinStyle: "Round", width: 6, color: [255, 255, 255, 255] }
         ] } }
     }),
-    bus: single(marker("circle", C.sky, 7, [0, 60, 100, 1], 1)),
+    bus: single(marker("square", C.sky, 8, [0, 60, 100, 1], 1)),
     roadside: single(marker("diamond", C.orange, 13, [120, 75, 0, 1], 1.25)),
     gas: single(marker("square", C.yellow, 9, [80, 70, 0, 1], 1.25)),
     ski: single(marker("triangle", C.purple, 13, [100, 40, 75, 1], 1.25)),
@@ -1462,6 +1483,56 @@ async function showTrash(town) {
    CONTROL PANEL (one render function; one set of delegated listeners)
    ========================================================================== */
 
+/* Small symbol beside each layer toggle, drawn from the layer's own renderer so it always matches the map.
+   Multi-class layers (snow, medical) show their first class. Plain inline SVG: no extra data or requests. */
+// A loaded layer's symbols hold Esri Color objects ({r,g,b,a}); the wildlife fallback holds plain [r,g,b,a] arrays.
+const cssColor = (c) => {
+    if (Array.isArray(c)) return `rgba(${c[0]},${c[1]},${c[2]},${c.length > 3 ? c[3] : 1})`;
+    if (c && typeof c.r === "number") return `rgba(${c.r},${c.g},${c.b},${c.a ?? 1})`;
+    return "none";
+};
+function swatchHtml(key) {
+    const spec = SPEC[key], layer = layers[key];
+    const r = layer?.renderer;
+    let sym = r?.symbol ?? r?.uniqueValueInfos?.[0]?.symbol ?? r?.defaultSymbol;
+    if (!sym?.type && spec?.byGeometry) sym = (spec.byGeometry[layer?.geometryType] ?? spec.byGeometry.polygon)?.symbol; // wildlife: styled after load
+    const svg = (inner, defs = "") => `<svg class="fh-swatch" viewBox="0 0 18 18" aria-hidden="true" focusable="false">${defs}${inner}</svg>`;
+    if (!sym) return svg("");
+    const oc = sym.outline?.color, ow = Math.min(sym.outline?.width ?? 1, 2);
+    switch (sym.type) {
+        case "simple-fill": {
+            const hatch = /diagonal/.test(sym.style || "");
+            const id = `sw-${key}`;
+            const line = sym.style === "backward-diagonal" ? "M0 6 L6 0" : "M0 0 L6 6";
+            const defs = hatch ? `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse"><path d="${line}" stroke="${cssColor(sym.color)}" stroke-width="1.6"/></pattern>` : "";
+            const f = hatch ? `url(#${id})` : cssColor(sym.color);
+            const dash = sym.outline?.style === "dash" ? ` stroke-dasharray="2.5 2"` : "";
+            return svg(`<rect x="2.5" y="2.5" width="13" height="13" rx="2" fill="${f}" stroke="${cssColor(oc)}" stroke-width="${Math.max(ow, 1.2)}"${dash}/>`, defs);
+        }
+        case "simple-line":
+            return svg(`<path d="M2 14 L16 4" stroke="${cssColor(sym.color)}" stroke-width="${Math.max(sym.width ?? 1.5, 2)}" stroke-linecap="round" fill="none"/>`);
+        case "simple-marker": {
+            const s = Math.max(6, Math.min(parseFloat(sym.size) || 10, 14)), h = s / 2, c = 9;
+            const fillC = cssColor(sym.color), st = `stroke="${cssColor(oc)}" stroke-width="${ow}"`;
+            const shape = {
+                circle: `<circle cx="${c}" cy="${c}" r="${h}" fill="${fillC}" ${st}/>`,
+                square: `<rect x="${c - h}" y="${c - h}" width="${s}" height="${s}" fill="${fillC}" ${st}/>`,
+                diamond: `<path d="M${c} ${c - h * 1.2} L${c + h * 1.2} ${c} L${c} ${c + h * 1.2} L${c - h * 1.2} ${c} Z" fill="${fillC}" ${st}/>`,
+                triangle: `<path d="M${c} ${c - h} L${c + h} ${c + h * 0.85} L${c - h} ${c + h * 0.85} Z" fill="${fillC}" ${st}/>`,
+                cross: `<path d="M${c} ${c - h} V${c + h} M${c - h} ${c} H${c + h}" stroke="${fillC}" stroke-width="3" fill="none"/>`,
+                path: `<path transform="translate(${c} ${c}) scale(0.7)" d="${sym.path || ""}" fill="${fillC}" ${st}/>`
+            }[sym.style] ?? `<circle cx="${c}" cy="${c}" r="${h}" fill="${fillC}" ${st}/>`;
+            return svg(shape);
+        }
+        case "picture-marker":
+            return `<img class="fh-swatch" src="${sym.url}" alt="" aria-hidden="true">`;
+        case "cim": // station "pills"
+            return svg(`<path d="M5 9 H13" stroke="rgb(27,54,93)" stroke-width="4" stroke-linecap="round"/>`);
+        default:
+            return svg("");
+    }
+}
+
 const muniOptions = (L, allLabel, selected) =>
     `<option value="ALL">${allLabel}</option>` +
     Object.entries(subprefectures).map(([group, sp]) =>
@@ -1504,6 +1575,7 @@ function renderPanel() {
                 ${c.layers.map((key) => `
                     <label class="fh-check">
                         <input type="checkbox" id="toggle-${key}" data-layer="${key}"${layers[key].visible ? " checked" : ""}>
+                        ${swatchHtml(key)}
                         <span class="fh-check-text"><span id="toggle-${key}-lbl">${t(SPEC[key].labelKey, L)}</span>${SPEC[key].props?.minScale ? `<small class="fh-hint" id="hint-${key}" hidden>${t("zoomHint", L)}</small>` : ""}</span>
                     </label>${key === "medical" ? `
                     <label class="fh-check fh-sub"><input type="checkbox" id="medical-multi"${medicalMultiOnly ? " checked" : ""}><span class="fh-check-text"><span>🌟 ${t("medicalMultiOnly", L)}</span></span></label>` : ""}${key === "communityEvents" ? `
