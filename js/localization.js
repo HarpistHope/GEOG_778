@@ -120,7 +120,7 @@ export const translations = {
         catCommunity: "👥 コミュニティ・ネットワーク",
 
         tourBack: "戻る",
-        tourSkip: "ツアーをスキップ",
+        tourSkip: "スキップ",
         tourNext: "次へ",
         tourFinish: "完了",
         tourStep: "ステップ {n} / {total}",
