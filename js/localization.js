@@ -119,8 +119,8 @@ export const translations = {
         catNature: "🏔️ 自然・レクリエーション",
         catCommunity: "👥 コミュニティ・ネットワーク",
 
-        tourBack: "戻る",
-        tourSkip: "スキップ",
+        tourBack: "一つ戻る",
+        tourSkip: "地図に戻る",
         tourNext: "次へ",
         tourFinish: "完了",
         tourStep: "ステップ {n} / {total}",
